@@ -144,4 +144,3 @@ func killProcess(cmd *exec.Cmd) error {
 	}
 	return err
 }
-
