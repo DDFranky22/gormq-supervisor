@@ -278,6 +278,8 @@ func TestJob_Clone(t *testing.T) {
 		ErrorLogMaxKBSize: 1024,
 		ErrorLogMaxFiles:  5,
 		MaxExecution:      300,
+		Container:         "testing-container",
+		ContainerUser:     "testing-container-user",
 	}
 
 	cloned := original.Clone(1)
@@ -332,6 +334,12 @@ func TestJob_Clone(t *testing.T) {
 	}
 	if cloned.MaxExecution != original.MaxExecution {
 		t.Errorf("MaxExecution not copied correctly")
+	}
+	if cloned.Container != original.Container {
+		t.Errorf("Container not copied correctly")
+	}
+	if cloned.ContainerUser != original.ContainerUser {
+		t.Errorf("ContainerUser not copied correctly")
 	}
 
 	// Check Groups slice is copied (not the same reference)

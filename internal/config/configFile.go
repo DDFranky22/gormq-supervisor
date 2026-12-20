@@ -4,15 +4,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"gormq-supervisor/internal/connection"
 	"gormq-supervisor/internal/job"
+	"io"
+	"os"
 )
 
 type ConfigFile struct {
 	ConnectionConfigs []connection.ConnectionConfig `json:"connections"`
-	Jobs              []job.Job              `json:"jobs"`
+	Jobs              []job.Job                     `json:"jobs"`
 }
 
 func (configFile *ConfigFile) GetConnectionByName(name string) (*connection.ConnectionConfig, error) {

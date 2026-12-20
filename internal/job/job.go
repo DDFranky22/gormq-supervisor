@@ -36,8 +36,8 @@ type Job struct {
 	ErrorLogMaxKBSize float64  `json:"error_log_max_kb_size"`
 	ErrorLogMaxFiles  int      `json:"error_log_max_files"`
 	MaxExecution      int64    `json:"max_execution"`
-	Container		  string   `json:"container"`
-	ContainerUser	  string   `json:"container_user"`
+	Container         string   `json:"container"`
+	ContainerUser     string   `json:"container_user"`
 	PID               int
 	MainPid           int
 	CurrentSleepTime  int
@@ -49,10 +49,10 @@ type Job struct {
 	StartedAt         int64
 	OwnContext        context.Context
 	OwnContextCancel  context.CancelFunc
-	Log		          *logger.Logger
+	Log               *logger.Logger
 	mu                sync.RWMutex // protects concurrent access to mutable fields
-	logMu		      sync.Mutex
-	TestMode		  bool
+	logMu             sync.Mutex
+	TestMode          bool
 }
 
 const STATUS_SLEEP = 0
@@ -219,7 +219,7 @@ func (job *Job) GetContainer() string {
 }
 
 func (job *Job) SetContainer(container string) {
-	job.mu.Lock();
+	job.mu.Lock()
 	defer job.mu.Unlock()
 	job.Container = container
 }
@@ -322,10 +322,10 @@ LOOP:
 				}
 
 				cmd.Cancel = func() error {
-					return	job.killCommand(cmd)
+					return job.killCommand(cmd)
 				}
 
-				cmd.SysProcAttr= &syscall.SysProcAttr{
+				cmd.SysProcAttr = &syscall.SysProcAttr{
 					Setpgid: true,
 				}
 
@@ -547,7 +547,7 @@ func (job *Job) Sleep(ctx context.Context) error {
 }
 
 func (job *Job) containerPidFile() string {
-	return "/tmp/gormq-"+job.Name+".pid"
+	return "/tmp/gormq-" + job.Name + ".pid"
 }
 
 func (job *Job) killCommand(cmd *exec.Cmd) error {
@@ -585,7 +585,8 @@ func (job *Job) Clone(numberItem int) Job {
 		ErrorLogMaxKBSize: job.ErrorLogMaxKBSize,
 		ErrorLogMaxFiles:  job.ErrorLogMaxFiles,
 		MaxExecution:      job.MaxExecution,
-		Container:		   job.Container,
+		Container:         job.Container,
+		ContainerUser:     job.ContainerUser,
 		// mu is zero-initialized automatically (new mutex)
 	}
 
@@ -700,7 +701,6 @@ func (job *Job) UpdateProperties(properties []string) error {
 	return nil
 }
 
-
 type lineWriter struct {
 	job *Job
 	buf []byte
@@ -746,5 +746,3 @@ func (job *Job) dockerExecArgs() []string {
 	}
 	return args
 }
-
-
