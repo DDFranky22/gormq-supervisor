@@ -280,6 +280,7 @@ func (job *Job) ExecuteCommand(wg *sync.WaitGroup) {
 		job.Log.Printf("For job: \"%v\" could not recover groups for user \"%v\". Cannot be executed\n", job.Name, job.UserId)
 		job.SetStop(true)
 	}
+	job.SetCurrentSleepTime(job.GetSleepTime())
 LOOP:
 	for {
 		if job.GetStop() {
@@ -397,10 +398,7 @@ LOOP:
 		currentSleep := job.GetCurrentSleepTime()
 		sleepIncrement := job.GetSleepIncrement()
 		maxSleep := job.GetMaxSleep()
-		newSleepTime := currentSleep + sleepIncrement
-		if newSleepTime >= maxSleep {
-			newSleepTime = maxSleep
-		}
+		newSleepTime := nextSleepTime(currentSleep, sleepIncrement, maxSleep)
 		job.SetCurrentSleepTime(newSleepTime)
 	}
 	job.SetStatus(STATUS_TERMINATED)
@@ -745,6 +743,14 @@ func (job *Job) dockerExecArgs() []string {
 		args = append(args, "-u", job.ContainerUser)
 	}
 	return args
+}
+
+func nextSleepTime(current, increment, maxSleep int) int {
+	next := current + increment
+	if maxSleep > 0 && next > maxSleep {
+		next = maxSleep
+	}
+	return next
 }
 
 

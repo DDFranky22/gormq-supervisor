@@ -525,3 +525,25 @@ func TestJob_UpdateProperties_InsufficientArguments(t *testing.T) {
 		t.Error("Expected error for missing value")
 	}
 }
+
+func TestNextSleepTime(t *testing.T) {
+	tests := []struct {
+		name string
+		current, increment, maxSleep int
+		want int
+	}{
+		{"no increment keeps sleep", 60, 0, 0, 60},
+		{"no increment with max", 60, 0, 120, 60},
+		{"increment below max", 60, 10, 120, 70},
+		{"increment capped at max", 115, 10, 120, 120},
+		{"no max means no cap", 60, 10, 0, 70},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := nextSleepTime(tt.current, tt.increment, tt.maxSleep); got != tt.want {
+				t.Errorf("got %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
