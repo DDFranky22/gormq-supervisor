@@ -1,0 +1,3 @@
+[2026-12-20T14:09:32] gormq-supervisor  (v0.4.1-1ade2a9)
+[2026-12-20T14:09:32] loading configuration
+[2026-12-20T14:09:32] Failed to load configuration: failed to open config file ./gonc-config.json: open ./gonc-config.json: no such file or directory

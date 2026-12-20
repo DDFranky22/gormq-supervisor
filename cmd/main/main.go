@@ -27,6 +27,7 @@ var (
 	testMode             = flag.Bool("testing", false, "")
 	installMethod        = flag.String("installMethod", "servicectl", "Install method (servicectl | initd)")
 	silentInstall        = flag.Bool("silent", false, "Install with default values")
+	showVersion          = flag.Bool("version", false, "Prints the version of the service")
 )
 
 var (
@@ -46,6 +47,11 @@ var mainContext context.Context
 func main() {
 	mainContext = context.Background()
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println("gormq-supervisor " + buildVersion())
+		os.Exit(0)
+	}
 
 	instruction := *operationInstruction
 	if instruction != "" {
@@ -275,7 +281,7 @@ func commandLineService(command string) {
 
 func buildVersion() string {
 	if commit != "dev" {
-		return " (" + commit + ")"
+		return "(" + commit + ")"
 	}
 	revision, modified := "unknown", false
 	if info, ok := debug.ReadBuildInfo(); ok {
