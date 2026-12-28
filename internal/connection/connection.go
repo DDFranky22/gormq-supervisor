@@ -11,6 +11,7 @@ type ConnectionConfig struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
 	Vhost    string `json:"vhost"`
+	Type     string `json:"type"`
 }
 
 func (connectionConfig *ConnectionConfig) ReplaceEnvVariables() *ConnectionConfig {

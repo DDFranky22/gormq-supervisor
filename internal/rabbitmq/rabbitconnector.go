@@ -6,12 +6,15 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	amqp "github.com/rabbitmq/amqp091-go"
 )
 
 type Client struct {
 	Endpoint string
 	Username string
 	Password string
+	Type     string
 	TestMode bool
 }
 
@@ -19,12 +22,13 @@ type QueueInfo struct {
 	Messages int `json:"messages"`
 }
 
-func CreateClient(Endpoint string, Username string, Password string, TestMode bool) *Client {
+func CreateClient(Endpoint string, Username string, Password string, Type string, TestMode bool) *Client {
 
 	client := Client{
 		Endpoint: Endpoint,
 		Username: Username,
 		Password: Password,
+		Type:     Type,
 		TestMode: TestMode,
 	}
 
@@ -32,6 +36,48 @@ func CreateClient(Endpoint string, Username string, Password string, TestMode bo
 }
 
 func (client *Client) getQueue(Vhost string, QueueName string) (*QueueInfo, error) {
+	if client.Type == "amqp" {
+		return client.getQueueAmqp(Vhost, QueueName)
+	} else {
+		return client.getQueueHttpRabbitmq(Vhost, QueueName)
+	}
+}
+
+func (client *Client) getQueueAmqp(Vhost string, QueueName string) (*QueueInfo, error) {
+	dialEndpoint := &url.URL{
+		Scheme: "amqp",
+		Host:   client.Endpoint,
+		Path:   "/" + Vhost,
+	}
+
+	_, err := amqp.ParseURI(dialEndpoint.String())
+	if err != nil {
+		return nil, err
+	}
+
+	dialEndpoint.User = url.UserPassword(client.Username, client.Password)
+
+	conn, err := amqp.Dial(dialEndpoint.String())
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+
+	ch, err := conn.Channel()
+	if err != nil {
+		return nil, err
+	}
+	defer ch.Close()
+
+	queueInfo, err := ch.QueueDeclarePassive(QueueName, false, false, false, false, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return &QueueInfo{Messages: queueInfo.Messages}, nil
+}
+
+func (client *Client) getQueueHttpRabbitmq(Vhost string, QueueName string) (*QueueInfo, error) {
 	httpClient := &http.Client{
 		Timeout: time.Second * 10,
 	}
@@ -59,14 +105,14 @@ func (client *Client) getQueue(Vhost string, QueueName string) (*QueueInfo, erro
 	return &queueInfo, nil
 }
 
-func (client *Client) GetMessages(vhost string, queue string) (int, bool) {
+func (client *Client) GetMessages(vhost string, queue string) (int, error) {
 	if client.TestMode {
-		return 1, true
+		return 1, nil
 	}
 	q, err := client.getQueue(vhost, queue)
 	if err != nil {
-		return 0, false
+		return 0, err
 	}
 
-	return q.Messages, true
+	return q.Messages, nil
 }

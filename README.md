@@ -18,10 +18,10 @@ Hope this helps.
 ## Dependencies
 This program depends on:
 - RabbitMQ > 3.6.0
-- RabbitMQ management plugin
+- RabbitMQ management plugin (only for connections of type `http`, the default)
 - port `9000` (can be configured)
 
-It uses the management plugin HTTP API to retrieve the number of messages in a specific queue
+It retrieves the number of messages in a specific queue either with the management plugin HTTP API or by connecting directly to RabbitMQ via AMQP, depending on the `type` of the connection
 
 ## Terminology
 There are two main resources in this program:
@@ -30,10 +30,17 @@ There are two main resources in this program:
 ### Connections
 Simply put, the connection to the RabbitMQ instance. They are composed as such:
 - Name: custom name of the connection. This should be unique since it will be used to indicate the connection to a single job
-- Endpoint: URL for the RabbitMQ management plugin (usually same endpoint of RabbitMQ but with port 15672)
-- Username: username to use when calling the API. It can be an environment variable in the form `${VARIABLE_NAME}`
-- Password: password to use when calling the API. It can be an environment variable in the form `${VARIABLE_NAME}`
-- Vhost: virtual host to use when calling the API.
+- Type: how to connect to RabbitMQ, either `http` (management plugin HTTP API) or `amqp` (direct connection). If missing, or if it is any value other than `amqp`, `http` is used
+- Endpoint: where to find RabbitMQ. The format depends on the type:
+  - `http`: URL for the RabbitMQ management plugin (usually same endpoint of RabbitMQ but with port 15672), for example `http://localhost:15672`
+  - `amqp`: `host` or `host:port`, without `http://` or `amqp://`, for example `localhost:5672`. If the port is missing, `5672` is used
+- Username: username to use when connecting. It can be an environment variable in the form `${VARIABLE_NAME}`
+- Password: password to use when connecting. It can be an environment variable in the form `${VARIABLE_NAME}`
+- Vhost: virtual host to use when connecting.
+
+Some things to keep in mind when choosing the type:
+- the messages are counted differently. With `http` the count includes both the messages ready to be delivered and the ones delivered but not yet acknowledged, with `amqp` only the ones ready to be delivered. This affects when `MinMessages` is reached
+- `amqp` connections do not support TLS (`amqps`) yet, so username and password are sent unencrypted
 ### Jobs
 These are the actual command that are run when there are the specified number of messages.
 Here is their composition (those with an * are required in configuration):
@@ -42,7 +49,7 @@ Here is their composition (those with an * are required in configuration):
 - SleepTime *: how much the program should wait to check on RabbitMQ for incoming messages
 - SleepIncrement *: how much should the program increase the SleepTime every time there are no messages
 - MaxSleep *: what is the maximum amount of sleep time for the program to check on incoming messages
-- MinMessages *: minimum number of messages in order to execute the Command
+- MinMessages *: minimum number of messages in order to execute the Command (see [Connections](#connections) for how messages are counted)
 - WorkingDir: specify the working directory for the command (if used in conjunction with the option User, be sure that user has the right permissions to navigate in the specified directory)
 - User: specify a username (linux user) and use it to launch the command. In order for this to work, you need to launch this program as `root`
 - Command *: command to launch when the conditions are met (single command for now, no concatenation)
@@ -60,7 +67,16 @@ Here is their composition (those with an * are required in configuration):
   "connections": [
     {
       "name": "default",
+      "type": "http",
       "endpoint": "http://localhost:15672",
+      "username": "${RABBIT_USER}",
+      "password": "${RABBIT_PASSWORD}",
+      "vhost": "/"
+    },
+    {
+      "name": "direct",
+      "type": "amqp",
+      "endpoint": "localhost:5672",
       "username": "${RABBIT_USER}",
       "password": "${RABBIT_PASSWORD}",
       "vhost": "/"
