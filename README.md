@@ -93,7 +93,7 @@ Here is their composition (those with an * are required in configuration):
 After downloading/cloning the repo, you can simply run:
 
 ```shell
-go run *.go --config ./path_to_json_config --log ./
+go run ./cmd/main --config ./path_to_json_config --log ./
 ```
 
 These are the flags available:
@@ -104,35 +104,27 @@ These are the flags available:
 | `log` | path to the generic log of the program |
 | `port` | specify the port where the service should listen (default `9000`) |
 | `testing` | used for testing and avoid calling RabbitMQ |
-| `operation` | this program comes with a feeble attempt to "install" it as a service, either as `servicectl` or `initd`. It just means it creates one of two files based on the `installMethod` option. |
-| `installMethod` | attempt to install the program as a service. Needs to be `root`. The installation will be "interactive" by default |
-| `silent` | attempt to install with default values and will not ask anything when installing |
+| `operation` | as of now the only operation available is `service` |
 | `option` | when used in conjunction with `operation` with value `service`, allows you to communicate with the main instance of the service via the specified port. This is used to show "status" of the jobs, pausing them and stopping them. |
 
 I suggest checking the `option` flag and its uses. With that you can pause, restart, check the status and even kill all the jobs.
 This is possible for both singular jobs and for a group of jobs.
 Here some examples:
 ```shell
-go run *.go --operation service --option status-of job1
+go run ./cmd/main --operation service --option "status-of job1"
 ```
 ```shell
-go run *.go --operation service --option pause job1
+go run ./cmd/main --operation service --option "pause job1"
 ```
 ```shell
-go run *.go --operation service --option unpause job1
+go run ./cmd/main --operation service --option "unpause job1"
 ```
 ```shell
-go run *.go --operation service --option pause-group group1
+go run ./cmd/main --operation service --option "pause-group group1"
 ```
 ```shell
-go run *.go --operation service --option unpause-all
+go run ./cmd/main --operation service --option unpause-all
 ```
-
-If you install this as the `initd` method you don't need to run the program itself, but you can simply run
-```shell
-service gormq-supervisor status
-```
-this will be the same with all the options available. If you used `systemctl`, sorry no can do.
 
 ## How to build it
 If you want to build this program, this is the minimum command:
@@ -140,3 +132,15 @@ If you want to build this program, this is the minimum command:
 CGO_ENABLED=0 go build -ldflags "-X main.commit=v0.x-$(git rev-parse --short HEAD)" -o ./path/to/output/gormq-supervisor ./cmd/main
 ```
 I suggest specifying also the distribution and architecture.
+
+## Running it as a service
+Example files are available in `examples/`: a systemd unit and its environment file.
+Adjust the paths and credentials, then copy the unit to `/etc/systemd/system/` and run:
+```shell
+sudo systemctl daemon-reload
+```
+```shell
+sudo systemctl enable --now gormq-supervisor
+```
+
+If you installed a previous version with `--operation install`, remove the old `/etc/systemd/system/gormq-supervisor.service` or `/etc/init.d/gormq-supervisor` first.

@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"gormq-supervisor/internal/config"
-	"gormq-supervisor/internal/installer"
 	"gormq-supervisor/internal/job"
 	"gormq-supervisor/internal/logger"
 	"net"
@@ -20,13 +19,11 @@ import (
 
 var (
 	configFile           = flag.String("config", "./gonc-config.json", "path of configuration file")
-	operationInstruction = flag.String("operation", "", "Available operations: install | uninstall | service")
+	operationInstruction = flag.String("operation", "", "Available operations: service")
 	serviceCommand       = flag.String("option", "", "Available options: status | status-of <job name> | pause <job name> | pause-group <group name> | pause-all | unpause <job name> | unpause-group <group name> | unpause-all | kill-all | version")
 	logPath              = flag.String("log", "./", "path where to store logs")
 	port                 = flag.String("port", "9000", "Port where the server should listen")
 	testMode             = flag.Bool("testing", false, "")
-	installMethod        = flag.String("installMethod", "servicectl", "Install method (servicectl | initd)")
-	silentInstall        = flag.Bool("silent", false, "Install with default values")
 	showVersion          = flag.Bool("version", false, "Prints the version of the service")
 )
 
@@ -55,14 +52,8 @@ func main() {
 
 	instruction := *operationInstruction
 	if instruction != "" {
-		usage := "Available operations: install | uninstall . Both operation need to be launched as sudo"
+		usage := "Available operations: service"
 		switch instruction {
-		case "install":
-			installer.Install(*silentInstall, *installMethod)
-			os.Exit(0)
-		case "uninstall":
-			installer.Uninstall()
-			os.Exit(0)
 		case "service":
 			commandLineService(*serviceCommand)
 		default:

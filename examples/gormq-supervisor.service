@@ -1,0 +1,19 @@
+[Unit]
+Description="Service written in GO to check on RabbitMQ before launching commands for consumers"
+ConditionPathExists=/opt/gormq-supervisor
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/gormq-supervisor
+EnvironmentFile=/opt/gormq-supervisor/gormq.env
+ExecStart=/opt/gormq-supervisor/gormq-supervisor -config $CONFIG_FILE_PATH -log $LOG_PATH -port $LISTENING_PORT
+Restart=on-failure
+RestartSec=10
+SyslogIdentifier=gormqsupervisorservice
+
+[Install]
+WantedBy=multi-user.target
+
