@@ -77,14 +77,50 @@ func (jobKiller *JobKiller) KillAll() {
 	}
 }
 
+func writeHeader(writer *tabwriter.Writer) {
+	fmt.Fprintf(
+		writer,
+		"%v\t%v\t%v\t%v\t%v\t%v\t%v\t%v\t%v\t%v\t%v\n",
+		"Job",
+		"Status",
+		"PID",
+		"User",
+		"Container",
+		"Groups",
+		"Queue",
+		"Messages",
+		"Sleep",
+		"Last Exec",
+		"Last Exit",
+	)
+}
+
+func writeJobStatus(writer *tabwriter.Writer, jobStatus map[string]interface{}) {
+	fmt.Fprintf(
+		writer,
+		"%v\t%v\t%v\t%v\t%v\t%v\t%v\t%v\t%v\t%v\t%v\n",
+		jobStatus["Name"],
+		jobStatus["Status"],
+		jobStatus["PID"],
+		jobStatus["User"],
+		jobStatus["Container"],
+		jobStatus["Groups"],
+		jobStatus["Queue"],
+		jobStatus["Messages"],
+		jobStatus["CurrentSleep"],
+		jobStatus["LastExec"],
+		jobStatus["LastExit"],
+	)
+}
+
 func (jobKiller *JobKiller) ReturnStatus() string {
 	var b bytes.Buffer
 	writer := tabwriter.NewWriter(&b, 10, 0, 2, ' ', tabwriter.Debug)
-	fmt.Fprintf(writer, "%v\t%v\t%v\t%v\t%v\t%v\t%v\n", "Job", "Groups", "Status", "PID", "User", "Sleep", "Last Exec")
+	writeHeader(writer)
 	for i := 0; i < len(jobKiller.Jobs); i++ {
 		job := jobKiller.Jobs[i]
 		jobStatus := job.getStatus()
-		fmt.Fprintf(writer, "%v\t%v\t%v\t%v\t%v\t%v\t%v\n", jobStatus["Name"], jobStatus["Groups"], jobStatus["Status"], jobStatus["PID"], jobStatus["User"], jobStatus["Sleep"], jobStatus["LastExec"])
+		writeJobStatus(writer, jobStatus)
 	}
 	writer.Flush()
 	return b.String()
@@ -93,14 +129,14 @@ func (jobKiller *JobKiller) ReturnStatus() string {
 func (jobKiller *JobKiller) ReturnStatusOf(jobName string) string {
 	var b bytes.Buffer
 	writer := tabwriter.NewWriter(&b, 10, 0, 2, ' ', tabwriter.Debug)
-	fmt.Fprintf(writer, "%v\t%v\t%v\t%v\t%v\t%v\t%v\t%v\n", "Job", "Groups", "Status", "PID", "User", "Sleep", "Max sleep", "Last Exec")
+	writeHeader(writer)
 	found := false
 	for i := 0; i < len(jobKiller.Jobs); i++ {
 		job := jobKiller.Jobs[i]
 		if job.Name == jobName {
 			found = true
 			jobStatus := job.getStatus()
-			fmt.Fprintf(writer, "%v\t%v\t%v\t%v\t%v\t%v\t%v\t%v\n", jobStatus["Name"], jobStatus["Groups"], jobStatus["Status"], jobStatus["PID"], jobStatus["User"], jobStatus["Sleep"], jobStatus["MaxSleep"], jobStatus["LastExec"])
+			writeJobStatus(writer, jobStatus)
 			break
 		}
 	}
@@ -144,3 +180,4 @@ func killProcess(cmd *exec.Cmd) error {
 	}
 	return err
 }
+
