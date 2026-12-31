@@ -1,20 +1,29 @@
 package rabbitmq
 
 import (
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
+	"gormq-supervisor/internal/connection"
 	"net/http"
 	"net/url"
+	"os"
+	"strings"
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
 type Client struct {
+	Type     string
+	Protocol string
 	Endpoint string
 	Username string
 	Password string
-	Type     string
+	CAFile	 string
+	ClientCertFile string
+	ClientKeyFile string
 	TestMode bool
 }
 
@@ -22,13 +31,17 @@ type QueueInfo struct {
 	Messages int `json:"messages"`
 }
 
-func CreateClient(Endpoint string, Username string, Password string, Type string, TestMode bool) *Client {
+func CreateClient(config connection.ConnectionConfig, TestMode bool) *Client {
 
 	client := Client{
-		Endpoint: Endpoint,
-		Username: Username,
-		Password: Password,
-		Type:     Type,
+		Type:     config.Type,
+		Protocol: config.Protocol,
+		Endpoint: config.Endpoint,
+		Username: config.Username,
+		Password: config.Password,
+		CAFile: config.CAFile,
+		ClientCertFile: config.ClientCertFile,
+		ClientKeyFile: config.ClientKeyFile,
 		TestMode: TestMode,
 	}
 
@@ -44,8 +57,13 @@ func (client *Client) getQueue(Vhost string, QueueName string) (*QueueInfo, erro
 }
 
 func (client *Client) getQueueAmqp(Vhost string, QueueName string) (*QueueInfo, error) {
+	scheme := client.Protocol
+	if scheme == "" {
+		scheme = "amqp"
+	}
+
 	dialEndpoint := &url.URL{
-		Scheme: "amqp",
+		Scheme: scheme,
 		Host:   client.Endpoint,
 		Path:   "/" + Vhost,
 	}
@@ -57,7 +75,14 @@ func (client *Client) getQueueAmqp(Vhost string, QueueName string) (*QueueInfo, 
 
 	dialEndpoint.User = url.UserPassword(client.Username, client.Password)
 
-	conn, err := amqp.Dial(dialEndpoint.String())
+	var conn *amqp.Connection
+
+	tlsConfig, err := client.getTLSConfiguration()
+	if err != nil {
+		return nil, err
+	}
+
+	conn, err = amqp.DialTLS(dialEndpoint.String(), tlsConfig)
 	if err != nil {
 		return nil, err
 	}
@@ -84,11 +109,30 @@ func (client *Client) getQueueHttpRabbitmq(Vhost string, QueueName string) (*Que
 
 	apiEndpoint := client.Endpoint + "/api/queues/" + url.QueryEscape(Vhost) + "/" + url.QueryEscape(QueueName)
 
+	if client.Protocol != "" {
+		client.Endpoint = strings.TrimPrefix(client.Endpoint, "https://")
+		client.Endpoint = strings.TrimPrefix(client.Endpoint, "http://")
+		apiEndpoint = client.Protocol + "://" + client.Endpoint + "/api/queues/"+ url.QueryEscape(Vhost) + "/" + url.QueryEscape(QueueName)
+	}
+
+
 	req, err := http.NewRequest("GET", apiEndpoint, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.SetBasicAuth(client.Username, client.Password)
+
+
+	tlsConfig, err := client.getTLSConfiguration()
+	if err != nil {
+		return nil, err
+	}
+
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = tlsConfig
+	transport.DisableKeepAlives = true
+	httpClient.Transport = transport
+
 	response, err := httpClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -116,3 +160,31 @@ func (client *Client) GetMessages(vhost string, queue string) (int, error) {
 
 	return q.Messages, nil
 }
+
+func (client *Client) getTLSConfiguration() (*tls.Config, error) {
+
+	tlsConfig := &tls.Config{}
+
+	if client.CAFile != "" {
+		caCert, err := os.ReadFile(client.CAFile)
+		if err != nil {
+			return nil, err
+		}
+		caCertPool := x509.NewCertPool()
+		certLoaded := caCertPool.AppendCertsFromPEM(caCert)
+		if !certLoaded {
+			return nil, fmt.Errorf("no valid certificate found in %v", client.CAFile)
+		}
+		tlsConfig.RootCAs = caCertPool
+	}
+
+	if client.ClientCertFile != "" || client.ClientKeyFile != "" {
+		clientCert, err := tls.LoadX509KeyPair(client.ClientCertFile, client.ClientKeyFile)
+		if err != nil {
+			return nil, err
+		}
+		tlsConfig.Certificates = []tls.Certificate{clientCert}
+	}
+	return tlsConfig, nil
+}
+

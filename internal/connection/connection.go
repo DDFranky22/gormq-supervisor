@@ -8,10 +8,14 @@ import (
 type ConnectionConfig struct {
 	Name     string `json:"name"`
 	Endpoint string `json:"endpoint"`
+	Protocol string `json:"protocol"`
 	Username string `json:"username"`
 	Password string `json:"password"`
 	Vhost    string `json:"vhost"`
 	Type     string `json:"type"`
+	CAFile	 string `json:"ca_file"`
+	ClientCertFile	string `json:"client_cert_file"`
+	ClientKeyFile   string `json:"client_key_file"`
 }
 
 func (connectionConfig *ConnectionConfig) ReplaceEnvVariables() *ConnectionConfig {

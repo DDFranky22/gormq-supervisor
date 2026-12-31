@@ -265,10 +265,7 @@ func (job *Job) ExecuteCommand(wg *sync.WaitGroup) {
 	defer wg.Done()
 	job.Log.Println("Starting Job: " + job.Name)
 	rmqc := rabbitmq.CreateClient(
-		job.ConnectionConfig.Endpoint,
-		job.ConnectionConfig.Username,
-		job.ConnectionConfig.Password,
-		job.ConnectionConfig.Type,
+		job.ConnectionConfig,
 		job.TestMode,
 	)
 	runningUserId, err := job.returnUserId()
