@@ -16,15 +16,14 @@ import (
 )
 
 type Client struct {
-	Type     string
-	Protocol string
-	Endpoint string
-	Username string
-	Password string
-	CAFile	 string
+	Protocol       string
+	Endpoint       string
+	Username       string
+	Password       string
+	CAFile         string
 	ClientCertFile string
-	ClientKeyFile string
-	TestMode bool
+	ClientKeyFile  string
+	TestMode       bool
 }
 
 type QueueInfo struct {
@@ -34,36 +33,34 @@ type QueueInfo struct {
 func CreateClient(config connection.ConnectionConfig, TestMode bool) *Client {
 
 	client := Client{
-		Type:     config.Type,
-		Protocol: config.Protocol,
-		Endpoint: config.Endpoint,
-		Username: config.Username,
-		Password: config.Password,
-		CAFile: config.CAFile,
+		Protocol:       config.Protocol,
+		Endpoint:       config.Endpoint,
+		Username:       config.Username,
+		Password:       config.Password,
+		CAFile:         config.CAFile,
 		ClientCertFile: config.ClientCertFile,
-		ClientKeyFile: config.ClientKeyFile,
-		TestMode: TestMode,
+		ClientKeyFile:  config.ClientKeyFile,
+		TestMode:       TestMode,
 	}
 
 	return &client
 }
 
 func (client *Client) getQueue(Vhost string, QueueName string) (*QueueInfo, error) {
-	if client.Type == "amqp" {
+	switch client.Protocol {
+	case "amqp", "amqps":
 		return client.getQueueAmqp(Vhost, QueueName)
-	} else {
+	case "", "http", "https":
 		return client.getQueueHttpRabbitmq(Vhost, QueueName)
+	default:
+		return nil, fmt.Errorf("unknown protocol %q", client.Protocol)
 	}
 }
 
 func (client *Client) getQueueAmqp(Vhost string, QueueName string) (*QueueInfo, error) {
-	scheme := client.Protocol
-	if scheme == "" {
-		scheme = "amqp"
-	}
 
 	dialEndpoint := &url.URL{
-		Scheme: scheme,
+		Scheme: client.Protocol,
 		Host:   client.Endpoint,
 		Path:   "/" + Vhost,
 	}
@@ -110,18 +107,16 @@ func (client *Client) getQueueHttpRabbitmq(Vhost string, QueueName string) (*Que
 	apiEndpoint := client.Endpoint + "/api/queues/" + url.QueryEscape(Vhost) + "/" + url.QueryEscape(QueueName)
 
 	if client.Protocol != "" {
-		client.Endpoint = strings.TrimPrefix(client.Endpoint, "https://")
-		client.Endpoint = strings.TrimPrefix(client.Endpoint, "http://")
-		apiEndpoint = client.Protocol + "://" + client.Endpoint + "/api/queues/"+ url.QueryEscape(Vhost) + "/" + url.QueryEscape(QueueName)
+		host := strings.TrimPrefix(client.Endpoint, "https://")
+		host = strings.TrimPrefix(host, "http://")
+		apiEndpoint = client.Protocol + "://" + host + "/api/queues/" + url.QueryEscape(Vhost) + "/" + url.QueryEscape(QueueName)
 	}
-
 
 	req, err := http.NewRequest("GET", apiEndpoint, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.SetBasicAuth(client.Username, client.Password)
-
 
 	tlsConfig, err := client.getTLSConfiguration()
 	if err != nil {
@@ -187,4 +182,3 @@ func (client *Client) getTLSConfiguration() (*tls.Config, error) {
 	}
 	return tlsConfig, nil
 }
-
