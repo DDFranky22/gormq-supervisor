@@ -300,9 +300,7 @@ func (job *Job) ExecuteCommand(wg *sync.WaitGroup) {
 	defer wg.Done()
 	job.Log.Println("Starting Job: " + job.Name)
 	rmqc := rabbitmq.CreateClient(
-		job.ConnectionConfig.Endpoint,
-		job.ConnectionConfig.Username,
-		job.ConnectionConfig.Password,
+		job.ConnectionConfig,
 		job.TestMode,
 	)
 	runningUserId, err := job.returnUserId()
@@ -333,8 +331,14 @@ LOOP:
 			continue
 		}
 		job.SetStatus(STATUS_SLEEP)
-		queueMessages, execute := rmqc.GetMessages(job.ConnectionConfig.Vhost, job.Queue)
-		if execute {
+		queueMessages, err := rmqc.GetMessages(job.ConnectionConfig.Vhost, job.Queue)
+		if err != nil {
+			var arrayOutput []string
+			output := fmt.Sprintf("Can't connect to queue: %v on vhost: %v - Error: %v", job.Queue, job.ConnectionConfig.Vhost, err)
+			arrayOutput = append(arrayOutput, output)
+			job.logOutput(arrayOutput)
+		}
+		if err == nil {
 			job.SetMessages(queueMessages)
 			if job.GetMinMessages() <= queueMessages {
 				job.SetStatus(STATUS_RUNNING)
@@ -424,11 +428,6 @@ LOOP:
 				job.SetCmdExecutable(nil)
 				job.SetCurrentSleepTime(job.GetSleepTime())
 			}
-		} else {
-			var arrayOutput []string
-			output := fmt.Sprintf("Can't connect to queue: %v on vhost: %v - Error: %v", job.Queue, job.ConnectionConfig.Vhost, err)
-			arrayOutput = append(arrayOutput, output)
-			job.logOutput(arrayOutput)
 		}
 		job.SetStatus(STATUS_SLEEP)
 		job.Sleep(job.OwnContext)
@@ -789,4 +788,3 @@ func nextSleepTime(current, increment, maxSleep int) int {
 	}
 	return next
 }
-

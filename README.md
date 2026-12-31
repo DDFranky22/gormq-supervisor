@@ -18,10 +18,10 @@ Hope this helps.
 ## Dependencies
 This program depends on:
 - RabbitMQ > 3.6.0
-- RabbitMQ management plugin
+- RabbitMQ management plugin (only for connections with protocol `http` or `https`, or without a protocol)
 - port `9000` (can be configured)
 
-It uses the management plugin HTTP API to retrieve the number of messages in a specific queue
+It retrieves the number of messages in a specific queue either with the management plugin HTTP API or by connecting directly to RabbitMQ via AMQP, depending on the `protocol` of the connection
 
 ## Terminology
 There are two main resources in this program:
@@ -30,10 +30,36 @@ There are two main resources in this program:
 ### Connections
 Simply put, the connection to the RabbitMQ instance. They are composed as such:
 - Name: custom name of the connection. This should be unique since it will be used to indicate the connection to a single job
-- Endpoint: URL for the RabbitMQ management plugin (usually same endpoint of RabbitMQ but with port 15672)
-- Username: username to use when calling the API. It can be an environment variable in the form `${VARIABLE_NAME}`
-- Password: password to use when calling the API. It can be an environment variable in the form `${VARIABLE_NAME}`
-- Vhost: virtual host to use when calling the API.
+- Protocol: how to connect to RabbitMQ. Values not listed here give an error
+  - `http` or `https`: management plugin HTTP API
+  - `amqp` or `amqps`: direct connection
+  - missing: management plugin HTTP API, with `http://` or `https://` written in the endpoint
+- Endpoint: where to find RabbitMQ, as `host:port`. The usual ports are:
+  - `http`: `15672`, for example `localhost:15672`
+  - `https`: `15671`
+  - `amqp`: `5672`, used by default if the port is missing
+  - `amqps`: `5671`, used by default if the port is missing
+
+  If the protocol is missing, use the full URL instead, for example `http://localhost:15672`
+- Username: username to use when connecting. It can be an environment variable in the form `${VARIABLE_NAME}`
+- Password: password to use when connecting. It can be an environment variable in the form `${VARIABLE_NAME}`
+- Vhost: virtual host to use when connecting.
+- CAFile: path to the certificate used to verify RabbitMQ (see [TLS](#tls))
+- ClientCertFile: path to the client certificate (see [TLS](#tls))
+- ClientKeyFile: path to the private key of the client certificate (see [TLS](#tls))
+
+Some things to keep in mind when choosing the protocol:
+- the messages are counted differently. With `http` and `https` the count includes both the messages ready to be delivered and the ones delivered but not yet acknowledged, with `amqp` and `amqps` only the ones ready to be delivered. This affects when `MinMessages` is reached
+- with `http` and `amqp` username and password are sent unencrypted. Use `https` or `amqps` if RabbitMQ is not on the same machine or on a trusted network
+
+#### TLS
+These options are used only with `https` and `amqps`. All the files must be in PEM format.
+
+- If the certificate of RabbitMQ is signed by a public authority, no option is needed
+- If it is self-signed, set `ca_file` to a copy of that certificate. If it is signed by a private CA, set `ca_file` to the certificate of the CA. When `ca_file` is set, only the certificates in that file are trusted
+- If RabbitMQ requires a client certificate, set both `client_cert_file` and `client_key_file`. The key must not be protected by a password. Username and password are still required
+
+The host in the endpoint must be one of the names (SAN) in the certificate of RabbitMQ, otherwise the connection is refused.
 ### Jobs
 These are the actual command that are run when there are the specified number of messages.
 Here is their composition (those with an * are required in configuration):
@@ -42,7 +68,7 @@ Here is their composition (those with an * are required in configuration):
 - SleepTime *: how much the program should wait to check on RabbitMQ for incoming messages
 - SleepIncrement *: how much should the program increase the SleepTime every time there are no messages
 - MaxSleep *: what is the maximum amount of sleep time for the program to check on incoming messages
-- MinMessages *: minimum number of messages in order to execute the Command
+- MinMessages *: minimum number of messages in order to execute the Command (see [Connections](#connections) for how messages are counted)
 - WorkingDir: specify the working directory for the command (if used in conjunction with the option User, be sure that user has the right permissions to navigate in the specified directory)
 - User: specify a username (linux user) and use it to launch the command. In order for this to work, you need to launch this program as `root`
 - Command *: command to launch when the conditions are met (single command for now, no concatenation)
@@ -60,10 +86,22 @@ Here is their composition (those with an * are required in configuration):
   "connections": [
     {
       "name": "default",
-      "endpoint": "http://localhost:15672",
+      "protocol": "http",
+      "endpoint": "localhost:15672",
       "username": "${RABBIT_USER}",
       "password": "${RABBIT_PASSWORD}",
       "vhost": "/"
+    },
+    {
+      "name": "direct",
+      "protocol": "amqps",
+      "endpoint": "rabbitmq.example.com:5671",
+      "username": "${RABBIT_USER}",
+      "password": "${RABBIT_PASSWORD}",
+      "vhost": "/",
+      "ca_file": "/etc/gormq-supervisor/ca.pem",
+      "client_cert_file": "/etc/gormq-supervisor/client.pem",
+      "client_key_file": "/etc/gormq-supervisor/client.key"
     }
   ],
   "jobs": [
