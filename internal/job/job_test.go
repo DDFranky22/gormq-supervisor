@@ -229,7 +229,6 @@ func TestJob_GetStatus_Map(t *testing.T) {
 		Name:             "test_job",
 		Groups:           []string{"group1", "group2"},
 		UserId:           "testuser",
-		MaxSleep:         120,
 		CurrentSleepTime: 30,
 		PID:              12345,
 		Status:           STATUS_RUNNING,
@@ -250,11 +249,8 @@ func TestJob_GetStatus_Map(t *testing.T) {
 	if status["User"] != "testuser" {
 		t.Errorf("Expected User 'testuser', got %v", status["User"])
 	}
-	if status["Sleep"] != 30 {
-		t.Errorf("Expected Sleep 30, got %v", status["Sleep"])
-	}
-	if status["MaxSleep"] != 120 {
-		t.Errorf("Expected MaxSleep 120, got %v", status["MaxSleep"])
+	if status["CurrentSleep"] != 30 {
+		t.Errorf("Expected CurrentSleep 30, got %v", status["CurrentSleep"])
 	}
 }
 

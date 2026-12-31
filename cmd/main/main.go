@@ -7,6 +7,7 @@ import (
 	"gormq-supervisor/internal/config"
 	"gormq-supervisor/internal/job"
 	"gormq-supervisor/internal/logger"
+	"io"
 	"net"
 	"os"
 	"os/signal"
@@ -260,14 +261,13 @@ func commandLineService(command string) {
 		return
 	}
 
-	buffer := make([]byte, 4096)
-	n, err := connection.Read(buffer)
+	response, err := io.ReadAll(connection)
 	if err != nil {
 		fmt.Printf("Failed to read response: %v\n", err)
 		return
 	}
 
-	fmt.Print(string(buffer[:n]))
+	fmt.Print(string(response))
 }
 
 func buildVersion() string {

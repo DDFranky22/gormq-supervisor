@@ -346,7 +346,6 @@ func TestJobKiller_ReturnStatusOf_Found(t *testing.T) {
 	job1.SetStatus(STATUS_RUNNING)
 	job1.SetPID(12345)
 	job1.UserId = "testuser"
-	job1.MaxSleep = 120
 
 	job2 := createTestJob("job2", nil)
 
@@ -360,8 +359,8 @@ func TestJobKiller_ReturnStatusOf_Found(t *testing.T) {
 	if !strings.Contains(status, "RUNNING") {
 		t.Error("Expected status to contain 'RUNNING'")
 	}
-	if !strings.Contains(status, "Max sleep") {
-		t.Error("Expected status to contain 'Max sleep' header")
+	if !strings.Contains(status, "Last Exit") {
+		t.Error("Expected status to contain 'Last Exit' header")
 	}
 	// Should not contain job2
 	if strings.Contains(status, "job2") {

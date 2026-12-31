@@ -26,6 +26,7 @@ type Job struct {
 	SleepIncrement    int      `json:"sleep_increment"`
 	MaxSleep          int      `json:"max_sleep"`
 	MinMessages       int      `json:"min_messages"`
+	Messages		  int
 	WorkingDir        string   `json:"working_dir"`
 	UserId            string   `json:"user"`
 	Command           string   `json:"command"`
@@ -47,6 +48,7 @@ type Job struct {
 	Stop              bool
 	Pause             bool
 	StartedAt         int64
+	ExitCode		  int
 	OwnContext        context.Context
 	OwnContextCancel  context.CancelFunc
 	Log               *logger.Logger
@@ -134,6 +136,18 @@ func (job *Job) SetStartedAt(startedAt int64) {
 	job.StartedAt = startedAt
 }
 
+func (job *Job) GetExitCode() int {
+	job.mu.RLock()
+	defer job.mu.RUnlock()
+	return job.ExitCode
+}
+
+func (job *Job) SetExitCode(exitCode int) {
+	job.mu.Lock()
+	defer job.mu.Unlock()
+	job.ExitCode = exitCode
+}
+
 func (job *Job) GetCmdExecutable() *exec.Cmd {
 	job.mu.RLock()
 	defer job.mu.RUnlock()
@@ -180,6 +194,18 @@ func (job *Job) SetMinMessages(minMessages int) {
 	job.mu.Lock()
 	defer job.mu.Unlock()
 	job.MinMessages = minMessages
+}
+
+func (job *Job) GetMessages() int {
+	job.mu.RLock()
+	defer job.mu.RUnlock()
+	return job.Messages
+}
+
+func (job *Job) SetMessages(messages int) {
+	job.mu.Lock()
+	defer job.mu.Unlock()
+	job.Messages = messages
 }
 
 func (job *Job) SetSleepTime(sleepTime int) {
@@ -229,13 +255,22 @@ func (job *Job) getStatus() map[string]interface{} {
 	defer job.mu.RUnlock()
 	statusContainer := make(map[string]interface{})
 	statusContainer["Name"] = job.Name
-	statusContainer["Groups"] = job.Groups
 	statusContainer["Status"] = job.getStatusNameLocked()
 	statusContainer["PID"] = job.PID
 	statusContainer["User"] = job.UserId
-	statusContainer["Sleep"] = job.CurrentSleepTime
-	statusContainer["MaxSleep"] = job.MaxSleep
-	statusContainer["LastExec"] = time.Unix(job.StartedAt, 0)
+	if job.ContainerUser != "" && job.Container != "" {
+		statusContainer["User"] = job.ContainerUser
+	}
+	statusContainer["Container"] = job.Container
+	statusContainer["Groups"] = job.Groups
+	statusContainer["Queue"] = job.Queue
+	statusContainer["Messages"] = job.Messages
+	statusContainer["CurrentSleep"] = job.CurrentSleepTime
+	statusContainer["LastExec"] = "never"
+	if job.StartedAt != 0 {
+		statusContainer["LastExec"] = time.Unix(job.StartedAt, 0)
+	}
+	statusContainer["LastExit"] = job.ExitCode
 	return statusContainer
 }
 
@@ -300,6 +335,7 @@ LOOP:
 		job.SetStatus(STATUS_SLEEP)
 		queueMessages, execute := rmqc.GetMessages(job.ConnectionConfig.Vhost, job.Queue)
 		if execute {
+			job.SetMessages(queueMessages)
 			if job.GetMinMessages() <= queueMessages {
 				job.SetStatus(STATUS_RUNNING)
 				stringCommand := strings.Fields(job.Command)
@@ -371,6 +407,7 @@ LOOP:
 				job.SetStartedAt(now.Unix())
 				job.SetPID(cmd.Process.Pid)
 				cmd.Wait()
+				job.SetExitCode(cmd.ProcessState.ExitCode())
 				if outWriter != nil {
 					outWriter.Flush()
 					errWriter.Flush()
